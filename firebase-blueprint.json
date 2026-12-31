@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Kullanıcının genel kültür test istatistikleri, serisi ve kategori ilerlemesi.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Kullanıcının Firebase Auth UID değeri."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Kullanıcının görünen adı."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Toplam deneyim puanı."
+        },
+        "totalQuizzes": {
+          "type": "integer",
+          "description": "Tamamlanan toplam test sayısı."
+        },
+        "totalAnswered": {
+          "type": "integer",
+          "description": "Cevaplanan toplam soru sayısı."
+        },
+        "totalCorrect": {
+          "type": "integer",
+          "description": "Doğru cevaplanan toplam soru sayısı."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Günlük kesintisiz çalışma serisi."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD biçiminde son aktif tarih."
+        },
+        "categoryCorrect": {
+          "type": "object",
+          "description": "Kategori kimliğine göre doğru cevap sayıları."
+        },
+        "categoryAnswered": {
+          "type": "object",
+          "description": "Kategori kimliğine göre cevaplanan soru sayıları."
+        },
+        "wrongQuestionIds": {
+          "type": "array",
+          "description": "Tekrar çözülmek üzere saklanan yanlış soru kimlikleri (en fazla 100)."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Jokerlerde kullanılan oyun içi altın bakiyesi (isteğe bağlı, 0-1000000)."
+        },
+        "proUnlocked": {
+          "type": "boolean",
+          "description": "Bilgi Atlası Pro reklamsız paket durumu (isteğe bağlı)."
+        },
+        "adsWatched": {
+          "type": "integer",
+          "description": "Tamamlanan ödüllü reklam sayısı (isteğe bağlı)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu tarafından atanan oluşturma zamanı (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu tarafından atanan son güncelleme zamanı (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalXp",
+        "totalQuizzes",
+        "totalAnswered",
+        "totalCorrect",
+        "streakDays",
+        "lastActiveDate",
+        "categoryCorrect",
+        "categoryAnswered",
+        "wrongQuestionIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizResultRecord": {
+      "title": "QuizResultRecord",
+      "description": "Tamamlanan tek bir test oturumunun skor ve XP kaydı.",
+      "type": "object",
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "description": "Kategori kimliği veya mixed."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["all", "easy", "medium", "hard"],
+          "description": "Test zorluk seviyesi."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["standard", "timed", "review"],
+          "description": "Test modu."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Yüzde başarı skoru (0-100)."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Doğru cevap sayısı."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Toplam soru sayısı."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "Bu testten kazanılan XP."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu zaman damgası (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "categoryId",
+        "difficulty",
+        "mode",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "xpEarned",
+        "createdAt"
+      ]
+    },
+    "BookmarkRecord": {
+      "title": "BookmarkRecord",
+      "description": "Kullanıcının kaydettiği bilgiler, sorular veya özel bilgi kartları.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["fact", "question", "custom"],
+          "description": "Kayıt türü."
+        },
+        "sourceId": {
+          "type": "string",
+          "description": "Kaynak bilgi veya soru kimliği (özel notlarda boş olabilir)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Bilgi kartı başlığı."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Bilgi kartı açıklaması veya not içeriği."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "İlgili kategori kimliği."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu zaman damgası (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Sunucu son güncelleme zamanı (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "kind",
+        "sourceId",
+        "title",
+        "summary",
+        "categoryId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStats" },
+      "description": "Kullanıcıya özel profil, XP, seri ve kategori ustalık istatistikleri."
+    },
+    "/users/{userId}/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResultRecord" },
+      "description": "Kullanıcının tamamladığı test sonuçları geçmişi."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkRecord" },
+      "description": "Kullanıcının kaydettiği genel kültür kartları ve özel notları."
+    }
+  }
+}

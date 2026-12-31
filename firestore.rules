@@ -1,0 +1,170 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategoryId(cat) {
+      return cat is string && cat in ['history', 'science', 'geography', 'art', 'sports', 'tech', 'mixed'];
+    }
+
+    function isValidBookmarkCategory(cat) {
+      return cat is string && cat in ['history', 'science', 'geography', 'art', 'sports', 'tech'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Schema validators
+    function isValidUserStats(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        data.totalQuizzes is int && data.totalQuizzes >= 0 && data.totalQuizzes <= 100000 &&
+        data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 1000000 &&
+        data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= data.totalAnswered &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.lastActiveDate is string && data.lastActiveDate.size() <= 10 &&
+        data.categoryCorrect is map && data.categoryCorrect.size() <= 10 &&
+        data.categoryAnswered is map && data.categoryAnswered.size() <= 10 &&
+        data.wrongQuestionIds is list && data.wrongQuestionIds.size() <= 100 &&
+        (data.wrongQuestionIds.size() == 0 || data.wrongQuestionIds[0] is string) &&
+        (!('coins' in data) || (data.coins is int && data.coins >= 0 && data.coins <= 1000000)) &&
+        (!('proUnlocked' in data) || data.proUnlocked is bool) &&
+        (!('adsWatched' in data) || (data.adsWatched is int && data.adsWatched >= 0 && data.adsWatched <= 100000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizResult(data) {
+      return isValidCategoryId(data.categoryId) &&
+        data.difficulty is string && data.difficulty in ['all', 'easy', 'medium', 'hard'] &&
+        data.mode is string && data.mode in ['standard', 'timed', 'review'] &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.correctCount <= data.totalQuestions &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBookmark(data) {
+      return data.kind is string && data.kind in ['fact', 'question', 'custom'] &&
+        data.sourceId is string && data.sourceId.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 800 &&
+        isValidBookmarkCategory(data.categoryId) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // User profile & stats document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'totalXp', 'totalQuizzes', 'totalAnswered',
+          'totalCorrect', 'streakDays', 'lastActiveDate', 'categoryCorrect',
+          'categoryAnswered', 'wrongQuestionIds', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'totalXp', 'totalQuizzes', 'totalAnswered',
+          'totalCorrect', 'streakDays', 'lastActiveDate', 'categoryCorrect',
+          'categoryAnswered', 'wrongQuestionIds', 'coins', 'proUnlocked', 'adsWatched',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserStats(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserStats(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'totalXp', 'totalQuizzes', 'totalAnswered',
+          'totalCorrect', 'streakDays', 'lastActiveDate', 'categoryCorrect',
+          'categoryAnswered', 'wrongQuestionIds', 'coins', 'proUnlocked', 'adsWatched',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Quiz results history subcollection
+      match /quiz_results/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(resultId) &&
+          incoming().keys().hasAll([
+            'categoryId', 'difficulty', 'mode', 'score',
+            'correctCount', 'totalQuestions', 'xpEarned', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'categoryId', 'difficulty', 'mode', 'score',
+            'correctCount', 'totalQuestions', 'xpEarned', 'createdAt'
+          ]) &&
+          isValidQuizResult(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+
+      // Saved facts, bookmarked questions, and custom knowledge notes
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          incoming().keys().hasAll([
+            'kind', 'sourceId', 'title', 'summary', 'categoryId', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'kind', 'sourceId', 'title', 'summary', 'categoryId', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidBookmark(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidBookmark(incoming()) &&
+          incoming().kind == existing().kind &&
+          incoming().sourceId == existing().sourceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'summary', 'categoryId', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+    }
+  }
+}
